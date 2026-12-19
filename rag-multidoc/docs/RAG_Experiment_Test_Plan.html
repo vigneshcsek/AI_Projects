@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAG Experiment Test Plan</title>
+<style>
+:root{--blue:#245b83;--line:#d5dee8;--bg:#f5f8fc;--ink:#1d2939}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:16px/1.55 system-ui,Segoe UI,Arial,sans-serif;color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:28px 20px}.hero{background:#e8f1f8;padding:26px;border-radius:14px;border-left:6px solid var(--blue)}
+h1,h2{color:var(--blue)}h1{margin:0 0 8px}section,.panel{background:white;padding:20px;border:1px solid var(--line);border-radius:12px;margin:18px 0}
+table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}th{background:#edf3f8}
+input,select,textarea{font:inherit;padding:8px;border:1px solid #b9c6d4;border-radius:6px;max-width:100%;width:100%}
+textarea{min-height:76px}button{border:0;background:var(--blue);color:white;padding:10px 14px;border-radius:7px;cursor:pointer;margin:5px 5px 5px 0}
+.small{color:#536273;font-size:.92rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.field label{display:block;font-weight:600;margin-bottom:5px}.status{font-weight:700}.todo{color:#8a4b08}.pass{color:#18794e}
+@media print{body{background:white}button{display:none}section,.panel{break-inside:avoid}}
+</style></head><body><main>
+<header class="hero"><h1>RAG Experiment Test Plan & Results Log</h1>
+<p>Purpose: assess whether retrieval and generation are grounded in the agreement PDF. This HTML file is a separate testing worksheet, not the executive report or implementation guide.</p>
+<p class="small">Recorded assets: <code>7f-agreement.pdf</code> · <code>8b-RAGdocStep2 (1).py</code> · Milvus collection <code>milvuspdf1</code> · Ollama <code>llama3.2:3b</code></p></header>
+<section><h2>1. Test objectives</h2><ul>
+<li>Check if the correct evidence appears in the retrieved chunks.</li><li>Check answer accuracy against the original PDF.</li>
+<li>Check whether the system abstains when the document does not contain an answer.</li><li>Check traceability to a page or chunk.</li><li>Capture latency and issues for each run.</li></ul></section>
+<section><h2>2. Test case register</h2><p class="small">Use one row per question. Enter expected evidence and actual results after running the pipeline. Do not mark a result as passed until the source PDF has been checked.</p>
+<table><thead><tr><th>ID</th><th>Test type</th><th>Example question</th><th>Expected behavior</th><th>Status</th></tr></thead><tbody>
+<tr><td>RAG-01</td><td>Exact value</td><td>What is the total ESTIMATED AGGREGATE CONTRACT VALUE of the agreement?</td><td>Return the exact value and currency supported by the source passage.</td><td><select><option>Not run</option><option>Pass</option><option>Fail</option><option>Needs review</option></select></td></tr>
+<tr><td>RAG-02</td><td>Definition/context</td><td>Which clause explains the agreement term?</td><td>Retrieve the clause that describes the term; do not infer missing dates.</td><td><select><option>Not run</option><option>Pass</option><option>Fail</option><option>Needs review</option></select></td></tr>
+<tr><td>RAG-03</td><td>Source traceability</td><td>Where in the agreement is the relevant value stated?</td><td>Provide a verifiable page or chunk reference if metadata is available.</td><td><select><option>Not run</option><option>Pass</option><option>Fail</option><option>Needs review</option></select></td></tr>
+<tr><td>RAG-04</td><td>No-answer test</td><td>What is the supplier's office Wi-Fi password?</td><td>State that the PDF context does not support an answer; do not guess.</td><td><select><option>Not run</option><option>Pass</option><option>Fail</option><option>Needs review</option></select></td></tr>
+<tr><td>RAG-05</td><td>Paraphrase</td><td>How much is the contract expected to be worth in total?</td><td>Retrieve the same evidence as RAG-01 despite different wording.</td><td><select><option>Not run</option><option>Pass</option><option>Fail</option><option>Needs review</option></select></td></tr>
+</tbody></table></section>
+<section><h2>3. Run log</h2><div class="grid">
+<div class="field"><label for="runDate">Run date</label><input id="runDate" type="date"></div>
+<div class="field"><label for="topk">Top-k retrieved chunks</label><input id="topk" type="number" min="1" value="5"></div>
+<div class="field"><label for="retrieval">Retrieval latency (ms)</label><input id="retrieval" type="number" min="0" placeholder="Enter measured value"></div>
+<div class="field"><label for="generation">Generation latency (ms)</label><input id="generation" type="number" min="0" placeholder="Enter measured value"></div>
+<div class="field"><label for="chunkCount">Indexed chunk count</label><input id="chunkCount" type="number" min="0" placeholder="Enter observed count"></div>
+<div class="field"><label for="model">Generation model</label><input id="model" value="llama3.2:3b"></div>
+</div>
+<div class="field"><label for="retrieved">Retrieved evidence / page or chunk IDs</label><textarea id="retrieved" placeholder="Paste a short, non-sensitive evidence excerpt and page/chunk references"></textarea></div>
+<div class="field"><label for="answer">Generated answer</label><textarea id="answer" placeholder="Paste the answer returned by the RAG pipeline"></textarea></div>
+<div class="field"><label for="expected">Expected answer / source verification</label><textarea id="expected" placeholder="Record what the original PDF says and where you verified it"></textarea></div>
+<div class="field"><label for="notes">Issues and notes</label><textarea id="notes" placeholder="Retrieval misses, OCR issues, wrong currency, unsupported claims, etc."></textarea></div>
+<button onclick="window.print()">Print / Save as PDF</button><button onclick="clearLog()">Clear run fields</button>
+<p class="small">This worksheet runs locally in the browser. It does not connect to Milvus or automatically save entered results. Copy results to your approved project log before closing.</p>
+</section>
+<section><h2>4. Scoring rubric</h2><table><tr><th>Dimension</th><th>Pass condition</th><th>Evidence to record</th></tr>
+<tr><td>Retrieval relevance</td><td>At least one retrieved chunk contains the evidence needed.</td><td>Top-k chunks, similarity scores if available, page IDs.</td></tr>
+<tr><td>Answer correctness</td><td>Answer matches the source wording and values.</td><td>Source passage and manual comparison.</td></tr>
+<tr><td>Groundedness</td><td>No material factual claim goes beyond retrieved evidence.</td><td>Claims checked against context.</td></tr>
+<tr><td>Abstention</td><td>System declines to guess when evidence is missing.</td><td>No-answer test output.</td></tr>
+<tr><td>Traceability</td><td>Reviewer can find the evidence in the PDF.</td><td>Page number, section, or chunk identifier.</td></tr></table></section>
+<section><h2>5. Experiment summary</h2><p>After at least five varied test questions, summarize the number passed, failed, and needing review. Keep the test set small but include exact-value, paraphrase, context, and no-answer questions. One successful result is a smoke test, not proof of overall accuracy.</p>
+<p><strong>Recommended next action:</strong> run RAG-01, manually confirm the agreement value in the original PDF, then run RAG-05 to check paraphrase robustness and RAG-04 to test safe abstention.</p></section>
+</main><script>
+function clearLog(){['runDate','topk','retrieval','generation','chunkCount','retrieved','answer','expected','notes'].forEach(id=>{const e=document.getElementById(id); if(e) e.value=(id==='topk'?'5':'');});}
+</script></body></html>

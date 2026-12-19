@@ -1,0 +1,50 @@
+trigger:
+  - master
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  acrName: 'vmfailureacr'
+  imageName: 'vm-failure-api'
+  monitorImageName: 'vm-monitor'
+  imageTag: '$(Build.BuildId)'
+
+steps:
+  - task: Docker@2
+    displayName: Build and push API image to ACR
+    inputs:
+      containerRegistry: 'acr-connection'
+      repository: '$(imageName)'
+      command: 'buildAndPush'
+      Dockerfile: '**/Dockerfile'
+      tags: '$(imageTag)'
+
+  - task: Docker@2
+    displayName: Build and push Monitor image to ACR
+    inputs:
+      containerRegistry: 'acr-connection'
+      repository: '$(monitorImageName)'
+      command: 'buildAndPush'
+      Dockerfile: '**/Dockerfile.monitor'
+      tags: 'v1'
+
+  - task: Kubernetes@1
+    displayName: Deploy API to AKS
+    inputs:
+      connectionType: 'Azure Resource Manager'
+      azureSubscriptionEndpoint: 'azure-connection'
+      azureResourceGroup: 'ml-vm-project_GenAi-rg'
+      kubernetesCluster: 'vm-failure-aks'
+      command: 'apply'
+      arguments: '-f deployment.yaml'
+
+  - task: Kubernetes@1
+    displayName: Deploy Monitor CronJob to AKS
+    inputs:
+      connectionType: 'Azure Resource Manager'
+      azureSubscriptionEndpoint: 'azure-connection'
+      azureResourceGroup: 'ml-vm-project_GenAi-rg'
+      kubernetesCluster: 'vm-failure-aks'
+      command: 'apply'
+      arguments: '-f cronjob.yaml'

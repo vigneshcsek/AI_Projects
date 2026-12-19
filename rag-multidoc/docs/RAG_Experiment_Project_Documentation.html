@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Experiment Project Documentation</title>
+<style>
+:root{--navy:#1f4e79;--ink:#243041;--muted:#596579;--line:#d7e0ea;--pale:#eef4fa}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;line-height:1.58;color:var(--ink);max-width:1000px;margin:0 auto;padding:32px 22px}
+header{padding:30px 24px;background:var(--pale);border-left:6px solid var(--navy);border-radius:8px;margin-bottom:28px}
+h1{font-size:2.15rem;line-height:1.2;color:var(--navy);margin:0 0 10px}.subtitle{font-size:1.05rem;margin:0 0 10px}.date{color:var(--muted);font-size:.9rem}
+h2{color:var(--navy);margin-top:30px;border-bottom:1px solid var(--line);padding-bottom:7px}h3{color:var(--navy)}
+table{border-collapse:collapse;width:100%;margin:12px 0 22px}th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}th{background:var(--pale)}tr:nth-child(even) td{background:#fafcff}
+.table-wrap{overflow-x:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fa;border:1px solid var(--line);padding:14px;border-radius:6px;font-size:.9rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.check{padding-left:4px}li{margin:.35rem 0}section{margin-bottom:28px}
+@media print{body{max-width:none;padding:0}header{break-after:avoid}h2{break-after:avoid}table,pre{break-inside:avoid}}
+</style></head><body><header><h1>RAG Experiment Project Documentation</h1><p class='subtitle'>PDF Question Answering with Sentence Transformers, Milvus, and Ollama</p><p class='date'>Prepared: 1 October 2026</p></header>
+<h2>Project configuration at a glance</h2><div class='table-wrap'><table><tr><th>Document input</th><td>7f-agreement.pdf</td></tr><tr><th>Processing script</th><td>8b-RAGdocStep2 (1).py</td></tr><tr><th>Vector database</th><td>Milvus Standalone — milvusdb/milvus:v3.0.1</td></tr><tr><th>Collection</th><td>milvuspdf1</td></tr><tr><th>Embedding model</th><td>sentence-transformers/all-MiniLM-L6-v2 (384 dimensions)</td></tr><tr><th>Generation model</th><td>Ollama llama3.2:3b</td></tr><tr><th>Milvus endpoint</th><td>127.0.0.1:19530</td></tr></table></div>
+<section><h2>1. Project overview</h2><p>This experiment implements a local Retrieval-Augmented Generation (RAG) workflow for asking questions about a PDF agreement. It extracts and cleans text from the PDF, divides the text into chunks, converts each chunk into a vector embedding, stores the text and vectors in Milvus, retrieves relevant chunks for a question, and asks a local language model to produce an answer grounded in the retrieved context.</p>
+<p>The experiment question is: “What is the total ESTIMATED AGGREGATE CONTRACT VALUE of the agreement?” The workflow is designed to find the relevant passage in the agreement and use that passage as context for answer generation.</p></section>
+<section><h2>2. Architecture and data flow</h2><pre><code>PDF (7f-agreement.pdf)
+        ↓
+Text extraction and normalization (PyMuPDF)
+        ↓
+Chunking (500 words per chunk)
+        ↓
+Embeddings (all-MiniLM-L6-v2, 384 dimensions)
+        ↓
+Milvus collection: milvuspdf1
+        ↓
+Embed user question → vector similarity search (COSINE)
+        ↓
+Retrieve relevant text chunks
+        ↓
+Prompt Ollama llama3.2:3b with question + context
+        ↓
+Answer based on retrieved evidence</code></pre>
+<p>RAG combines retrieval with generation. The vector database locates text passages that are semantically related to the question; the language model then drafts a response using those passages. Retrieval quality and the completeness of the source PDF affect the final answer.</p></section>
+<section><h2>3. Components and configuration</h2><div class='table-wrap'><table><tr><th>Component</th><th>Configuration / role</th></tr><tr><td>PDF input</td><td>7f-agreement.pdf — source agreement to be queried.</td></tr><tr><td>Text extraction</td><td>PyMuPDF (fitz) extracts text from PDF pages.</td></tr><tr><td>Chunking</td><td>Normalize extracted text and split into chunks of approximately 500 words.</td></tr><tr><td>Embedding model</td><td>SentenceTransformer: all-MiniLM-L6-v2; 384-dimensional vectors.</td></tr><tr><td>Vector database</td><td>Milvus Standalone, container milvus-standalone; image milvusdb/milvus:v3.0.1.</td></tr><tr><td>Collection</td><td>milvuspdf1; fields include id, text, embedding.</td></tr><tr><td>Index</td><td>IVF_FLAT index with COSINE metric; nlist=128; search nprobe=10.</td></tr><tr><td>Connection</td><td>127.0.0.1:19530.</td></tr><tr><td>LLM</td><td>Ollama model llama3.2:3b for local answer generation.</td></tr><tr><td>Main script</td><td>8b-RAGdocStep2 (1).py.</td></tr></table></div></section>
+<section><h2>4. End-to-end procedure</h2><h2>Step 1 — Start and verify Milvus</h2>
+<p>Start the Milvus Docker environment using the same compose file or command used during setup. Verify that the milvus-standalone container is running and healthy. Check that the local endpoint 127.0.0.1:19530 is reachable before running the Python pipeline.</p>
+<pre><code>docker ps
+# Confirm the milvus-standalone container is running/healthy
+Test-NetConnection 127.0.0.1 -Port 19530</code></pre>
+<h2>Step 2 — Prepare the Python environment</h2>
+<p>Use the Python environment in which the required libraries are installed. The experiment uses PyMuPDF, PyMilvus, sentence-transformers, and an Ollama client or HTTP request method. If a dependency is missing, install it in the active environment rather than a different Python installation.</p>
+<pre><code>python -m pip install pymupdf pymilvus sentence-transformers requests</code></pre>
+<p>The exact installation versions should be recorded in the project environment if reproducibility is required. Python and package compatibility can vary by version.</p>
+<h2>Step 3 — Place and extract the PDF</h2>
+<p>Ensure 7f-agreement.pdf is accessible to the script. Use PyMuPDF to open the file and extract text page by page. Check that extraction is not empty and that key agreement sections, tables, and contract-value language are represented. Scanned pages may require OCR; ordinary text extraction does not reliably read image-only pages.</p>
+<h2>Step 4 — Normalize and chunk text</h2>
+<p>Normalize whitespace and remove extraction artifacts carefully without deleting legal wording, numbers, currency symbols, section labels, or table content. Split the text into approximately 500-word chunks. Keep a chunk identifier and, ideally, source page numbers so retrieved answers can be traced back to the PDF.</p>
+<h2>Step 5 — Generate embeddings</h2>
+<p>Load all-MiniLM-L6-v2 with SentenceTransformer and encode each text chunk. Each embedding should have 384 values. Use the same model and preprocessing when embedding a user question; mixing embedding models between indexing and search will produce incompatible retrieval behavior.</p>
+<h2>Step 6 — Insert data into Milvus</h2>
+<p>Create or reuse collection milvuspdf1 with fields for id, text, and embedding. Insert the chunk text together with its vector. Confirm that the collection schema matches the data types and vector dimension, and that inserted records are visible before searching.</p>
+<h2>Step 7 — Create/load the index</h2>
+<p>The recorded index configuration is IVF_FLAT with COSINE similarity, nlist=128, and nprobe=10 at search time. Ensure the index is created and loaded before running vector search. IVF parameters are tunable; their best values depend on corpus size and recall/latency requirements.</p>
+<h2>Step 8 — Retrieve context for the question</h2>
+<p>Encode the question “What is the total ESTIMATED AGGREGATE CONTRACT VALUE of the agreement?” with the same embedding model. Search the collection using COSINE similarity and retrieve the top matching chunks. Inspect the returned text, not just the similarity scores, to confirm it contains the relevant contract-value statement.</p>
+<h2>Step 9 — Generate an answer with Ollama</h2>
+<p>Pass the question and retrieved passages to llama3.2:3b through Ollama. The prompt should instruct the model to answer only from the supplied context, preserve the exact amount and currency, and state that the document context does not provide the answer when evidence is missing or ambiguous.</p>
+<pre><code>Suggested prompt template:
+You answer questions about an agreement using only the context below.
+If the value is not explicitly supported by the context, say that it could not be
+verified from the retrieved passages. Do not guess. Preserve currency and wording.
+
+Context:
+{retrieved_context}
+
+Question:
+{question}
+
+Answer:</code></pre>
+<h2>Step 10 — Validate the result</h2>
+<p>Compare the generated answer with the original PDF passage. Verify the amount, currency, whether the value is estimated or aggregate, and whether the statement refers to the agreement as a whole. If possible, record the page number and quote a short evidence snippet. Do not treat a fluent model answer as proof that the number is correct.</p></section>
+<section><h2>5. Validation checklist</h2><p class='check'>☐ Milvus container is running and healthy.</p>
+<p class='check'>☐ 127.0.0.1:19530 is reachable from the Python environment.</p>
+<p class='check'>☐ The PDF opens and extracted text is non-empty.</p>
+<p class='check'>☐ The extracted text includes the contract-value section.</p>
+<p class='check'>☐ Chunks retain important numbers, currency, headings, and legal language.</p>
+<p class='check'>☐ Every embedding has 384 dimensions.</p>
+<p class='check'>☐ Milvus collection schema matches id, text, and embedding fields.</p>
+<p class='check'>☐ Collection contains the expected number of inserted chunks.</p>
+<p class='check'>☐ Vector search returns relevant agreement text for the test question.</p>
+<p class='check'>☐ The answer from Ollama matches the source passage and can be traced to it.</p></section>
+<section><h2>6. Common issues and troubleshooting</h2><div class='table-wrap'><table><tr><th>Symptom</th><th>Likely checks / corrective action</th></tr><tr><td>Milvus connection refused</td><td>Confirm container status, port mapping, and that 127.0.0.1:19530 is accessible from the process running Python.</td></tr><tr><td>Collection not found</td><td>Check the collection name exactly: milvuspdf1. Create it before inserting/searching.</td></tr><tr><td>Vector dimension mismatch</td><td>Confirm all-MiniLM-L6-v2 is used for both documents and questions, and vectors are 384-dimensional.</td></tr><tr><td>No useful retrieval results</td><td>Inspect extracted text and chunks; verify collection load/index state, COSINE metric, query embedding, and nprobe setting.</td></tr><tr><td>PDF text is empty or garbled</td><td>Check whether the PDF is scanned or has unusual encoding. OCR may be required for image-only pages.</td></tr><tr><td>Wrong or unsupported answer</td><td>Inspect retrieved passages, increase top-k if appropriate, improve chunk boundaries, and use a prompt that prohibits guessing.</td></tr><tr><td>Ollama request fails</td><td>Confirm Ollama is running, llama3.2:3b is available locally, and the endpoint/model name matches the local setup.</td></tr></table></div></section>
+<section><h2>7. Evaluation plan</h2><p>For a small experiment, test several questions whose answers can be verified directly in the PDF. Include exact-value questions, questions requiring surrounding context, and questions for which the PDF has no answer.</p>
+<ul><li>Retrieval relevance: does the top-k retrieved text contain the evidence needed to answer?</li><li>Answer correctness: does the answer match the agreement, including amount and currency?</li><li>Groundedness: can every factual part of the answer be supported by retrieved text?</li><li>Abstention: does the system say it cannot verify an answer when evidence is missing?</li><li>Traceability: are page numbers or source-chunk identifiers available for review?</li><li>Latency: record retrieval and generation time separately if performance matters.</li></ul>
+<p>Record each test question, expected answer, retrieved chunk IDs/page numbers, generated answer, correctness result, and notes. A single successful question is a smoke test, not a comprehensive evaluation.</p></section>
+<section><h2>8. Security and document handling</h2><p>Agreement PDFs may contain confidential commercial or personal information. Keep source files, extracted text, logs, and vector database data in approved storage. Avoid copying sensitive passages into public services or logs. Local Ollama generation and local Milvus storage can reduce external data transfer, but confirm that the surrounding machine, Docker volumes, backups, and monitoring are also appropriately protected.</p>
+<p>Before sharing results, remove unnecessary sensitive details and follow the applicable organizational retention and access-control requirements.</p></section>
+<section><h2>9. Current experiment snapshot and next steps</h2><p>The recorded setup uses a local Milvus endpoint at 127.0.0.1:19530, a healthy milvus-standalone container using milvusdb/milvus:v3.0.1, the milvuspdf1 collection, all-MiniLM-L6-v2 embeddings, and Ollama llama3.2:3b for generation. The script and source PDF are named 8b-RAGdocStep2 (1).py and 7f-agreement.pdf.</p>
+<ul><li>Run the full script from a clean terminal and capture the end-to-end output.</li><li>Confirm chunk count and inserted record count; persist a small run log without sensitive document text.</li><li>Return source page/chunk references alongside each answer.</li><li>Test several known-answer and no-answer questions.</li><li>Record Python, package, Docker image, and model versions for reproducibility.</li><li>Consider hybrid keyword + vector retrieval if exact contract terminology or numeric values are missed.</li></ul>
+<p>Note: this document describes the recorded experiment configuration and a recommended procedure. It does not claim that the target contract value has been independently extracted or verified here.</p></section></body></html>
